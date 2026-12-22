@@ -69,6 +69,7 @@ function ThemedStack() {
         <Stack.Screen name="order/[id]" options={{ title: 'Status pesanan' }} />
         <Stack.Screen name="receipt/[id]" options={{ title: 'E-struk' }} />
         <Stack.Screen name="meja/[token]" options={{ title: 'QR meja' }} />
+        <Stack.Screen name="k/[code]" options={{ title: 'Buka kafe' }} />
         <Stack.Screen name="forgot-password" options={{ title: 'Lupa password' }} />
         <Stack.Screen name="reset-password" options={{ title: 'Password baru' }} />
         <Stack.Screen name="loyalty" options={{ title: 'Poin & member' }} />

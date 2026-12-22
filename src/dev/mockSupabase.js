@@ -31,10 +31,10 @@ function fixtures() {
   const orderDone = { id: 'order-done', cafe_id: CAFE_ID, customer_id: USER_ID, order_number: '1001', queue_number: 12, subtotal_amount: 52000, discount_amount: 0, voucher_discount: 0, points_discount: 0, points_redeemed: 0, service_charge_amount: 0, tax_amount: 5200, rounding_amount: -200, total_amount: 57000, order_status: 'completed', payment_status: 'paid', payment_method: 'cash', created_at: new Date(t - 3 * DAY).toISOString(), paid_at: new Date(t - 3 * DAY).toISOString(), estimated_ready_at: null, scheduled_for: null, table_label: null, order_type: 'takeaway', cancel_reason: null, cancelled_at: null, cancelled_by: null, voucher_code: null, discount_reason: null, notes: null, paid_amount: 57000, refunded_amount: 0 }
   const orderCancelled = { ...orderDone, id: 'order-cancel', order_number: '1002', queue_number: 4, order_status: 'cancelled', payment_status: 'unpaid', paid_amount: 0, paid_at: null, cancel_reason: 'Susu habis', cancelled_at: new Date(t - DAY).toISOString(), cancelled_by: 'cafe', created_at: new Date(t - DAY - 600000).toISOString() }
   return {
-    cafes: [{ id: CAFE_ID, name: 'Kopi Senja', description: 'Kopi susu gula aren & roti panggang sejak 2019.', address: 'Jl. Kaliurang Km 5', phone: '081234567890', opening_hours: null, app_name: null, logo_url: null, tagline: 'Pesan, ambil, nikmati', brand_color: null, brand_color_2: null }],
+    cafes: [{ id: CAFE_ID, name: 'Kopi Senja', description: 'Kopi susu gula aren & roti panggang sejak 2019.', address: 'Jl. Kaliurang Km 5', phone: '081234567890', opening_hours: null, app_name: null, logo_url: null, tagline: 'Pesan, ambil, nikmati', brand_color: null, brand_color_2: null }, { id: 'cafe-lain', name: 'Roti Bakar Utara', description: 'Kafe kedua untuk uji pindah kafe.', address: 'Jl. Melati 2', phone: '081200000000', opening_hours: null, app_name: null, logo_url: null, tagline: 'Hangat dari panggangan', brand_color: '#2F6F4E', brand_color_2: null, app_code: 'roti-utara' }],
     cafe_settings: [{ cafe_id: CAFE_ID, tax_enabled: true, tax_rate: 10, tax_inclusive: false, service_charge_enabled: false, rounding_unit: 500, order_types: ['dine_in', 'takeaway'], ordering_paused: false, ordering_message: null, scheduled_orders_enabled: true, prep_minutes_base: 10, prep_minutes_per_order: 2, qr_ordering_enabled: true, payment_gateway_enabled: !STATIC_QRIS_DEMO, qris_image_url: STATIC_QRIS_DEMO ? DEMO_QRIS_IMAGE : null, loyalty_enabled: true, loyalty_spend_per_point: 10000, loyalty_point_value: 100, loyalty_min_redeem: 50, loyalty_max_redeem_pct: 50, loyalty_tiers: [{ name: 'Bronze', min_spend: 0, multiplier: 1 }, { name: 'Silver', min_spend: 500000, multiplier: 1.25 }, { name: 'Gold', min_spend: 2000000, multiplier: 1.5 }] }],
-    categories: [{ id: 'cat-kopi', cafe_id: CAFE_ID, name: 'Kopi' }, { id: 'cat-non', cafe_id: CAFE_ID, name: 'Non-kopi' }, { id: 'cat-pastry', cafe_id: CAFE_ID, name: 'Pastry' }],
-    products,
+    categories: [{ id: 'cat-roti', cafe_id: 'cafe-lain', name: 'Roti' }, { id: 'cat-kopi', cafe_id: CAFE_ID, name: 'Kopi' }, { id: 'cat-non', cafe_id: CAFE_ID, name: 'Non-kopi' }, { id: 'cat-pastry', cafe_id: CAFE_ID, name: 'Pastry' }],
+    products: [...products, { id: 'r1', cafe_id: 'cafe-lain', category_id: 'cat-roti', name: 'Roti Bakar Cokelat Keju', price: 18000, description: 'Menu kafe kedua.', image_url: null, is_available: true }],
     product_option_groups: [
       { id: 'g-size', cafe_id: CAFE_ID, product_id: 'p2', name: 'Ukuran', selection_type: 'single', is_required: true, max_select: null, sort_order: 0 },
       { id: 'g-extra', cafe_id: CAFE_ID, product_id: 'p2', name: 'Tambahan', selection_type: 'multiple', is_required: false, max_select: 2, sort_order: 1 },
@@ -158,7 +158,11 @@ function rpcs(db, state) {
     product_reviews_public: ({ p_product_id }) => ok(db.product_reviews.filter((r) => r.product_id === p_product_id && !r.is_hidden).map((r) => ({ ...r, is_mine: r.customer_id === USER_ID, reviewer: r.reviewer || 'Rani P.' }))),
     table_qr_resolve: ({ p_token }) => {
       const t = db.cafe_tables.find((x) => x.qr_token === p_token)
-      return ok(t ? { table_id: t.id, label: t.label, area: t.area, active: t.is_active, cafe_id: t.cafe_id, cafe_name: t.cafe_id === CAFE_ID ? 'Kopi Senja' : 'Kafe Lain', qr_enabled: true } : null)
+      return ok(t ? { table_id: t.id, label: t.label, area: t.area, active: t.is_active, cafe_id: t.cafe_id, cafe_name: db.cafes.find((c) => c.id === t.cafe_id)?.name, qr_enabled: true } : null)
+    },
+    app_cafe_resolve: ({ p_code, p_cafe_id }) => {
+      const cafe = db.cafes.find((c) => (p_cafe_id ? c.id === p_cafe_id : c.app_code && c.app_code === String(p_code || '').trim().toLowerCase()))
+      return ok(cafe ? { status: 'ok', cafe: { id: cafe.id, name: cafe.name } } : { status: 'not_found' })
     },
     voucher_check: ({ p_code, p_subtotal }) => {
       const e = evaluateVoucher(db, p_code, p_subtotal)

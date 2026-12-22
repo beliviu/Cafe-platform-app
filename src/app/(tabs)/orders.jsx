@@ -92,8 +92,8 @@ export default function OrdersScreen() {
   const styles = useStyles()
   const { COLORS } = useTheme()
   const { session, supabase } = useAuth()
-  const { brand } = useBrand()
-  const { replaceLines } = useCart()
+  const { cafe, brand, openCafe } = useBrand()
+  const { replaceLines, keepOnlyCafe } = useCart()
   const { toast } = useToast()
   const [orders, setOrders] = useState([])
   const [itemsByOrder, setItemsByOrder] = useState(new Map())
@@ -145,7 +145,15 @@ export default function OrdersScreen() {
   async function reorder(order) {
     setReorderingId(order.id)
     try {
-      const result = await buildReorder(supabase, order.id, brand.businessName)
+      // Pesanan dari kafe lain: aplikasi ikut pindah supaya tampilan sama dengan isi keranjang.
+      let cafeName = brand.businessName
+      if (order.cafe_id !== cafe?.id) {
+        const opened = await openCafe(order.cafe_id)
+        if (!opened) throw new Error('Data kafe gagal dimuat.')
+        cafeName = opened.name
+        keepOnlyCafe(order.cafe_id)
+      }
+      const result = await buildReorder(supabase, order.id, cafeName)
       if (!result.lines.length) {
         toast({ tone: 'error', title: 'Menu pesanan ini sedang tidak tersedia', description: result.changes.join(' · ') })
         return

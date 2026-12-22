@@ -98,6 +98,15 @@ export function CartProvider({ children }) {
   /** Ganti seluruh isi (pesan ulang). */
   const replaceLines = useCallback((next) => setLines(next), [])
 
+  /** Pindah kafe: buang keranjang, meja, dan voucher milik kafe sebelumnya. true bila keranjang dikosongkan. */
+  const keepOnlyCafe = useCallback((nextCafeId) => {
+    setVoucherCode(null)
+    setTableState((current) => (current && current.cafe_id !== nextCafeId ? null : current))
+    if (!lines.length || lines[0].cafe_id === nextCafeId) return false
+    setLines([])
+    return true
+  }, [lines])
+
   /** Meja dari QR: { token, label, area, cafe_id, cafe_name }. null = bukan pesanan meja. */
   const setTable = useCallback((next) => {
     if (next && lines.length && lines[0].cafe_id !== next.cafe_id) setLines([])
@@ -117,12 +126,13 @@ export function CartProvider({ children }) {
     removeItem,
     clearCart,
     replaceLines,
+    keepOnlyCafe,
     setTable,
     orderType: table ? 'dine_in' : orderType,
     setOrderType,
     voucherCode,
     setVoucherCode,
-  }), [addItem, cafeId, changeQuantity, clearCart, lines, orderType, removeItem, replaceLines, restored, setTable, table, voucherCode])
+  }), [addItem, cafeId, changeQuantity, clearCart, keepOnlyCafe, lines, orderType, removeItem, replaceLines, restored, setTable, table, voucherCode])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

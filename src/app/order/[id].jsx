@@ -40,8 +40,8 @@ export default function OrderTrackingScreen() {
   const { COLORS } = useTheme()
   const { id } = useLocalSearchParams()
   const { session, supabase } = useAuth()
-  const { brand } = useBrand()
-  const { items: cartItems, replaceLines } = useCart()
+  const { cafe, brand, openCafe } = useBrand()
+  const { items: cartItems, replaceLines, keepOnlyCafe } = useCart()
   const { toast } = useToast()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -108,7 +108,15 @@ export default function OrderTrackingScreen() {
     setDialog(null)
     setReordering(true)
     try {
-      const result = await buildReorder(supabase, order.id, brand.businessName)
+      // Pesanan dari kafe lain: aplikasi ikut pindah supaya tampilan sama dengan isi keranjang.
+      let cafeName = brand.businessName
+      if (order.cafe_id !== cafe?.id) {
+        const opened = await openCafe(order.cafe_id)
+        if (!opened) throw new Error('Data kafe gagal dimuat.')
+        cafeName = opened.name
+        keepOnlyCafe(order.cafe_id)
+      }
+      const result = await buildReorder(supabase, order.id, cafeName)
       if (!result.lines.length) {
         toast({ tone: 'error', title: 'Menu pesanan ini sedang tidak tersedia', description: result.changes.join(' · ') })
         return

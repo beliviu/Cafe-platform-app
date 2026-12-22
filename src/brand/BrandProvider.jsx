@@ -1,12 +1,11 @@
 /*
  * Kafe & branding aplikasi (white-label).
- * - Kafe dipilih dari EXPO_PUBLIC_CAFE_ID (satu build = satu kafe).
- *   Kalau kosong, aplikasi memakai kafe pertama (perilaku lama) — isi variabel ini
- *   sebelum ada lebih dari satu kafe di database.
+ * - Kafe aktif: pilihan pelanggan (scan QR meja / link /k/<kode>, disimpan di perangkat),
+ *   lalu EXPO_PUBLIC_CAFE_ID (kafe bawaan build), lalu kafe pertama menurut abjad.
  * - Nama tampilan, logo, tagline, dan warna brand diambil dari tabel cafes
  *   (kolom dari supabase/usulan/03-branding-kafe.sql). Owner mengubahnya di web.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useColorScheme } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useAuth } from '../auth/useAuth.js'
@@ -15,6 +14,7 @@ import { ThemeContext } from '../theme/ThemeContext.js'
 import { BrandContext } from './BrandContext.js'
 
 const THEME_KEY = 'dailybrew.theme'
+const ACTIVE_CAFE_KEY = 'dailybrew.activeCafe'
 export const THEME_PREFERENCES = [
   { value: 'dark', label: 'Gelap' },
   { value: 'light', label: 'Terang' },
@@ -31,10 +31,15 @@ const COLUMN_SETS = [
   BASE_COLUMNS,
 ]
 
-async function fetchCafe(supabase, columns) {
-  let query = supabase.from('cafes').select(columns)
-  query = TENANT_CAFE_ID ? query.eq('id', TENANT_CAFE_ID) : query.order('name').limit(1)
-  return query.maybeSingle()
+/** Tanpa id → kafe pertama menurut abjad. */
+async function fetchCafe(supabase, id) {
+  let result
+  for (const columns of COLUMN_SETS) {
+    const query = supabase.from('cafes').select(columns)
+    result = await (id ? query.eq('id', id) : query.order('name').limit(1)).maybeSingle()
+    if (!result.error) break
+  }
+  return result
 }
 
 /** Branding + warna dari tema aktif (appTheme). `theme` opsional: tanpa itu tema gelap bawaan. */
@@ -64,14 +69,23 @@ export function BrandProvider({ children }) {
   const [loading, setLoading] = useState(Boolean(supabase))
   const [error, setError] = useState(supabase ? '' : 'Konfigurasi Supabase belum tersedia.')
 
+  // undefined = pilihan tersimpan belum dibaca dari perangkat
+  const chosenId = useRef(undefined)
+
   const reload = useCallback(async () => {
     if (!supabase) return
     setLoading(true)
     setError('')
-    let result
-    for (const columns of COLUMN_SETS) {
-      result = await fetchCafe(supabase, columns)
-      if (!result.error) break
+    if (chosenId.current === undefined) {
+      chosenId.current = await AsyncStorage.getItem(ACTIVE_CAFE_KEY).catch(() => null)
+    }
+    const chosen = chosenId.current
+    let result = await fetchCafe(supabase, chosen || TENANT_CAFE_ID)
+    // Kafe tersimpan sudah dihapus: kembali ke kafe bawaan.
+    if (chosen && !result.error && !result.data) {
+      chosenId.current = null
+      AsyncStorage.removeItem(ACTIVE_CAFE_KEY).catch(() => {})
+      result = await fetchCafe(supabase, TENANT_CAFE_ID)
     }
     if (result.error) setError(`Data kafe gagal dimuat: ${result.error.message}`)
     else setCafe(result.data || null)
@@ -82,6 +96,17 @@ export function BrandProvider({ children }) {
     const timer = setTimeout(reload, 0)
     return () => clearTimeout(timer)
   }, [reload])
+
+  /** Pindah ke kafe lain (dari QR / link) dan ingat pilihannya. Mengembalikan data kafe, atau null bila gagal dimuat. */
+  const openCafe = useCallback(async (id) => {
+    const result = await fetchCafe(supabase, id)
+    if (result.error || !result.data) return null
+    chosenId.current = result.data.id
+    AsyncStorage.setItem(ACTIVE_CAFE_KEY, result.data.id).catch(() => {})
+    setCafe(result.data)
+    setError('')
+    return result.data
+  }, [supabase])
 
   // Mode tampilan (per perangkat): gelap bawaan, bisa diganti di Profil
   const scheme = useColorScheme()
@@ -101,7 +126,7 @@ export function BrandProvider({ children }) {
     [cafe?.brand_color, cafe?.brand_color_2, mode, preference, setPreference],
   )
 
-  const value = useMemo(() => ({ cafe, brand: brandFromCafe(cafe, theme), loading, error, reload }), [cafe, error, loading, reload, theme])
+  const value = useMemo(() => ({ cafe, brand: brandFromCafe(cafe, theme), loading, error, reload, openCafe }), [cafe, error, loading, openCafe, reload, theme])
   return (
     <ThemeContext.Provider value={theme}>
       <BrandContext.Provider value={value}>{children}</BrandContext.Provider>
