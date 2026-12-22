@@ -137,7 +137,7 @@ export default function ProductDetailScreen() {
 
   return (
     <Screen>
-      <View>
+      <View style={styles.imageBox}>
         <ProductImage uri={product.image_url} style={styles.image} />
         <Pressable accessibilityRole="button" accessibilityLabel={wished ? 'Hapus dari wishlist' : 'Simpan ke wishlist'} accessibilityState={{ selected: wished }}
           onPress={toggleWish} style={styles.heart} hitSlop={6}>
@@ -209,7 +209,8 @@ export default function ProductDetailScreen() {
 
 const useStyles = makeStyles(({ COLORS }) => ({
   loading: { flex: 1, minHeight: 300, alignItems: 'center', justifyContent: 'center' },
-  image: { width: '100%', height: 330, backgroundColor: COLORS.sand, borderRadius: 22 },
+  imageBox: { width: '100%', maxWidth: 420, alignSelf: 'center' },
+  image: { width: '100%', aspectRatio: 1, backgroundColor: COLORS.sand, borderRadius: 22 },
   heart: { position: 'absolute', top: 14, right: 14, width: 46, height: 46, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.borderSubtle, borderRadius: 23 },
   titleBlock: { gap: 8, paddingTop: 2 },
   priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },

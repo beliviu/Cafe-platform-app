@@ -19,7 +19,8 @@ export function useCafeVouchers(cafeId) {
     setError('')
     const columns = 'id, code, name, discount_type, discount_value, max_discount, min_subtotal, ends_at'
     const list = (select) => supabase.from('vouchers').select(select).eq('cafe_id', cafeId).order('ends_at')
-    let { data, error: queryError } = await list(`${columns}, audience`)
+    let { data, error: queryError } = await list(`${columns}, audience, scope, scope_ids`)
+    if (queryError && /scope/i.test(queryError.message)) ({ data, error: queryError } = await list(`${columns}, audience`)) // sebelum SQL 27
     if (queryError && /audience/i.test(queryError.message)) ({ data, error: queryError } = await list(columns)) // sebelum SQL 20
     if (queryError && MISSING_TABLE.test(queryError.message)) {
       setVouchers([])
@@ -30,7 +31,17 @@ export function useCafeVouchers(cafeId) {
       setVouchers((current) => current || [])
       return
     }
-    setVouchers(data || [])
+    // Nama produk/kategori untuk voucher khusus, supaya pelanggan tahu berlaku untuk apa.
+    const names = new Map()
+    for (const table of ['products', 'categories']) {
+      const ids = (data || []).filter((voucher) => voucher.scope === table).flatMap((voucher) => voucher.scope_ids || [])
+      if (!ids.length) continue
+      const result = await supabase.from(table).select('id, name').in('id', ids)
+      for (const row of result.data || []) names.set(row.id, row.name)
+    }
+    setVouchers((data || []).map((voucher) => (voucher.scope && voucher.scope !== 'all'
+      ? { ...voucher, scope_label: `Khusus ${(voucher.scope_ids || []).map((id) => names.get(id)).filter(Boolean).join(', ') || 'menu tertentu'}` }
+      : voucher)))
   }, [cafeId, supabase])
 
   useEffect(() => {

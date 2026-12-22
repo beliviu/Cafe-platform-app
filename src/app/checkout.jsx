@@ -172,7 +172,10 @@ export default function CheckoutScreen() {
     }
     setCheckingVoucher(true)
     setVoucherError('')
-    const { data, error: rpcError } = await supabase.rpc('voucher_check', { p_cafe_id: cafeId, p_code: code, p_subtotal: subtotal })
+    // Isi keranjang dipakai untuk voucher khusus produk/kategori; sebelum SQL 27 fungsinya hanya menerima 3 argumen.
+    const args = { p_cafe_id: cafeId, p_code: code, p_subtotal: subtotal }
+    let { data, error: rpcError } = await supabase.rpc('voucher_check', { ...args, p_items: items.map((item) => ({ product_id: item.product_id, amount: item.unit_price * item.quantity })) })
+    if (rpcError?.code === 'PGRST202') ({ data, error: rpcError } = await supabase.rpc('voucher_check', args))
     setCheckingVoucher(false)
     if (rpcError || !data?.ok) setVoucherInput(code)
     if (rpcError) return setVoucherError(guestMode && /permission denied/i.test(rpcError.message) ? 'Voucher ini khusus member. Masuk atau daftar dulu untuk memakainya.' : rpcError.message)
@@ -180,7 +183,7 @@ export default function CheckoutScreen() {
     setVoucher({ code, name: data.name, discount: Number(data.discount) })
     setVoucherInput('')
     return undefined
-  }, [cafeId, guestMode, isGuest, session, subtotal, supabase])
+  }, [cafeId, guestMode, isGuest, items, session, subtotal, supabase])
 
   function applyVoucher() {
     return applyVoucherCode(voucherInput)
@@ -314,6 +317,7 @@ export default function CheckoutScreen() {
                   <Button title="Pakai" variant="secondary" onPress={applyVoucher} loading={checkingVoucher} disabled={!voucherInput.trim()} />
                 </View>
               )}
+              {voucher && !quoteUpdating && q?.voucher && !q.voucher.ok ? <Text size="xs" weight="600" tone="danger">{q.voucher.message}</Text> : null}
               {voucherError ? <Text size="xs" weight="600" tone="danger">{voucherError}</Text> : (
                 <Pressable onPress={() => router.push('/vouchers')} hitSlop={6}><Text size="xs" weight="700" style={{ color: brand.colors.primaryPressed }}>Lihat voucher yang tersedia</Text></Pressable>
               )}

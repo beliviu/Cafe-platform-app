@@ -57,6 +57,7 @@ export function VoucherTicket({ voucher, onUse, pageColor }) {
   const { COLORS } = useTheme()
   const cut = { backgroundColor: pageColor || COLORS.card }
   const terms = [
+    voucher.scope_label || null,
     voucher.max_discount ? `Maksimum ${shortRupiah(voucher.max_discount)}` : null,
     voucher.audience === 'members' ? 'Khusus member' : voucher.audience === 'all' ? 'Bisa tanpa login' : null,
   ].filter(Boolean).join(' · ')
