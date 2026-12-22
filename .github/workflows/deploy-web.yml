@@ -1,0 +1,48 @@
+# Deploy app pelanggan (web) ke EAS Hosting setiap push ke main:
+# https://haneul24-mobile-customer.expo.app
+# Butuh satu secret repo: EXPO_TOKEN (access token akun Expo "haneul24").
+name: Deploy web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      # Ketiganya memang publik: ikut tertanam di bundle app. Jangan pernah menaruh secret/service_role di sini.
+      EXPO_PUBLIC_SUPABASE_URL: https://kvjqtirqmjdlklpvycid.supabase.co
+      EXPO_PUBLIC_SUPABASE_KEY: sb_publishable_Z2Vc-k7S2mvuuMWb2X_isw_rdkMxxGL
+      # Kafe bawaan saat app dibuka tanpa scan QR (Threemenkoff).
+      EXPO_PUBLIC_CAFE_ID: fbce80cc-dded-4738-9e68-6bd4e8595b20
+    steps:
+      - name: Cek token Expo
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Secret EXPO_TOKEN belum diisi (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx expo lint
+      - run: npx expo export --platform web
+      - name: Deploy ke produksi
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@latest deploy --prod --non-interactive
